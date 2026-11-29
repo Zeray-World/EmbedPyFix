@@ -48,6 +48,8 @@
 powershell -NoProfile -ExecutionPolicy Bypass -File .\fix_embedded_python.ps1 "D:\Agent\runtime"
 ```
 
+修好之后怎么调用这个嵌入版 Python（绝对路径、装库、`%~dp0` 写法），见 [`嵌入式Python使用说明.md`](嵌入式Python使用说明.md)。
+
 兼容 Windows PowerShell 5.1 和 PowerShell 7+。
 
 ---
