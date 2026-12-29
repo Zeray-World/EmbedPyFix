@@ -65,7 +65,7 @@ if (-not $pthFile) {
     Warn "没找到 ._pth 文件,按标准嵌入式结构新建一个"
     $pthPath = Join-Path $TargetDir "python$tag._pth"
     $seed = "python$tag.zip`r`nLib\site-packages`r`n.`r`n`r`nimport site`r`n"
-    Set-Content -LiteralPath $pthPath -Value $seed -Encoding ASCII
+    [IO.File]::WriteAllText($pthPath, $seed, (New-Object Text.UTF8Encoding($false)))
     Ok "已新建:python$tag._pth"
 } else {
     $pthPath = $pthFile.FullName
@@ -78,7 +78,8 @@ if (-not $pthFile) {
         Warn "备份已存在,保留最原始那份不动"
     }
 
-    $text = Get-Content -LiteralPath $pthPath -Raw
+    # 用 UTF-8 读取（自动识别并去掉已有 BOM），避免 PS 5.1 默认 ANSI/GBK 把中文路径读成乱码
+    $text = [IO.File]::ReadAllText($pthPath, (New-Object Text.UTF8Encoding($false)))
     $changed = $false
 
     # ① 取消 "#import site" 的注释
@@ -102,8 +103,16 @@ if (-not $pthFile) {
     }
 
     if ($changed) {
-        Set-Content -LiteralPath $pthPath -Value $text -Encoding ASCII
-        Ok "已更新 $([IO.Path]::GetFileName($pthPath))"
+        # 不用 ASCII（会把中文路径替换为 ?），也不用 Set-Content -Encoding UTF8（PS5.1 会加 BOM）。
+        # 统一用 .NET UTF8Encoding($false) 写无 BOM UTF-8，首行 import site 不受影响。
+        try {
+            [IO.File]::WriteAllText($pthPath, $text, (New-Object Text.UTF8Encoding($false)))
+            Ok "已更新 $([IO.Path]::GetFileName($pthPath))"
+        } catch {
+            Bad "写入 $([IO.Path]::GetFileName($pthPath)) 失败: $($_.Exception.Message)"
+            Bad "原文件备份在同目录 .bak，可手工改回。"
+            exit 1
+        }
     } else {
         Ok "._pth 已是正确配置,无需改动"
     }
